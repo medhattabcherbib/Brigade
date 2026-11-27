@@ -1,0 +1,230 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unmatched paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.ticketNumber is string && data.ticketNumber.size() >= 1 && data.ticketNumber.size() <= 20 &&
+             data.tableNumber is string && data.tableNumber.size() >= 1 && data.tableNumber.size() <= 40 &&
+             data.dishes is list && data.dishes.size() >= 1 && data.dishes.size() <= 30 && data.dishes[0] is string &&
+             data.station in ['CHAUD', 'FROID', 'PATISSERIE', 'PASSE'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+             data.priority in ['NORMAL', 'URGENT'] &&
+             data.status in ['EN_ATTENTE', 'EN_COURS', 'PRET', 'SERVI'];
+    }
+
+    function isValidHaccpLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.equipmentName is string && data.equipmentName.size() >= 1 && data.equipmentName.size() <= 80 &&
+             data.controlType in ['FROID_POSITIF', 'CONGELATION', 'MAINTIEN_CHAUD', 'RECEPTION', 'NETTOYAGE'] &&
+             data.temperatureC is number && data.temperatureC >= -50 && data.temperatureC <= 250 &&
+             data.compliant is bool &&
+             (!('correctiveAction' in data) || (data.correctiveAction is string && data.correctiveAction.size() <= 250)) &&
+             data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 60;
+    }
+
+    function isValidPrepTask(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.station in ['CHAUD', 'FROID', 'PATISSERIE', 'NETTOYAGE'] &&
+             data.quantityLabel is string && data.quantityLabel.size() >= 1 && data.quantityLabel.size() <= 40 &&
+             data.priority in ['BASSE', 'NORMALE', 'HAUTE'] &&
+             data.completed is bool;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.category in ['FRAIS', 'SEC', 'SURGELE', 'BOISSONS', 'HYGIENE'] &&
+             data.quantity is number && data.quantity >= 0 && data.quantity <= 100000 &&
+             data.minThreshold is number && data.minThreshold >= 0 && data.minThreshold <= 100000 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+             (!('supplier' in data) || (data.supplier is string && data.supplier.size() <= 80));
+    }
+
+    // --- USER-SCOPED KITCHEN COLLECTIONS ---
+    match /users/{userId}/orders/{orderId} {
+      allow get: if isOwner(userId) && isValidId(orderId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(orderId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'ticketNumber', 'tableNumber', 'dishes',
+                         'station', 'priority', 'status', 'timestamp', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'ticketNumber', 'tableNumber', 'dishes',
+                         'station', 'notes', 'priority', 'status', 'timestamp', 'updatedAt'
+                       ]) &&
+                       incoming().timestamp is timestamp &&
+                       incoming().timestamp <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidOrder(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       existing().status != 'SERVI' &&
+                       incoming().userId == existing().userId &&
+                       incoming().timestamp == existing().timestamp &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time && (
+                         // Action: Advance or change ticket status
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                         // Action: Edit ticket details
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'ticketNumber', 'tableNumber', 'dishes', 'station', 'notes', 'priority', 'status', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(orderId);
+    }
+
+    match /users/{userId}/haccp_logs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'equipmentName', 'controlType', 'temperatureC',
+                         'compliant', 'operatorName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'equipmentName', 'controlType', 'temperatureC',
+                         'compliant', 'correctiveAction', 'operatorName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidHaccpLog(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       isValidHaccpLog(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time && (
+                         // Action: Log corrective action or edit measurement
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'equipmentName', 'controlType', 'temperatureC',
+                           'compliant', 'correctiveAction', 'operatorName', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    match /users/{userId}/prep_tasks/{taskId} {
+      allow get: if isOwner(userId) && isValidId(taskId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(taskId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'station', 'quantityLabel',
+                         'priority', 'completed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'station', 'quantityLabel',
+                         'priority', 'completed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidPrepTask(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(taskId) &&
+                       isValidPrepTask(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time && (
+                         // Action: Toggle completion
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                         // Action: Edit prep task details
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'station', 'quantityLabel', 'priority', 'completed', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(taskId);
+    }
+
+    match /users/{userId}/inventory_items/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'category', 'quantity',
+                         'minThreshold', 'unit', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'category', 'quantity',
+                         'minThreshold', 'unit', 'supplier', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidInventoryItem(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       isValidInventoryItem(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time && (
+                         // Action: Quick stock adjustment
+                         incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt']) ||
+                         // Action: Edit full item details
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'category', 'quantity', 'minThreshold', 'unit', 'supplier', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+  }
+}

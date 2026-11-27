@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Brigade</string>
+    <string name="app_tagline">Pilotage digital de cuisine professionnelle</string>
+    <string name="auth_title">Votre cuisine, synchronisée en temps réel</string>
+    <string name="auth_subtitle">Passe KDS, traçabilité HACCP, mise en place et économat réunis sur un poste unique.</string>
+    <string name="auth_feature_kds">Bons de commande &amp; cadence au passe</string>
+    <string name="auth_feature_haccp">Relevés HACCP &amp; actions correctives</string>
+    <string name="auth_feature_prep">Mise en place &amp; alertes de stock</string>
+    <string name="auth_sign_in_google">Continuer avec Google</string>
+    <string name="nav_dashboard">Accueil</string>
+    <string name="nav_kds">Passe</string>
+    <string name="nav_haccp">HACCP</string>
+    <string name="nav_prep">Mise en place</string>
+    <string name="nav_inventory">Stocks</string>
+    <string name="action_sign_out">Déconnexion</string>
+    <string name="action_seed_shift">Charger un service type</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_save">Enregistrer</string>
+    <string name="action_delete">Supprimer</string>
+</resources>

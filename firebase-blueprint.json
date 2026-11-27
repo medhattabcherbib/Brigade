@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Bon de commande cuisine (KDS) suivi au passe et par poste.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID de l'utilisateur propriétaire."
+        },
+        "ticketNumber": {
+          "type": "string",
+          "description": "Numéro de bon affiché au passe (ex. #104)."
+        },
+        "tableNumber": {
+          "type": "string",
+          "description": "Numéro de table ou canal de commande (ex. Table 12, Comptoir)."
+        },
+        "dishes": {
+          "type": "array",
+          "description": "Liste des plats et quantités commandés."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["EN_ATTENTE", "EN_COURS", "PRET", "SERVI"],
+          "description": "Statut d'avancement au KDS."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de mise à jour (FieldValue.serverTimestamp())."
+        },
+        "station": {
+          "type": "string",
+          "enum": ["CHAUD", "FROID", "PATISSERIE", "PASSE"],
+          "description": "Poste de cuisine concerné."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["NORMAL", "URGENT"],
+          "description": "Niveau de priorité du bon."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Allergènes, cuissons ou consignes particulières (optionnel)."
+        }
+      },
+      "required": [
+        "userId",
+        "ticketNumber",
+        "tableNumber",
+        "dishes",
+        "status",
+        "timestamp",
+        "updatedAt",
+        "station",
+        "priority"
+      ]
+    },
+    "HaccpLog": {
+      "title": "HaccpLog",
+      "description": "Relevé de contrôle sanitaire HACCP (température et conformité).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID de l'utilisateur propriétaire."
+        },
+        "equipmentName": {
+          "type": "string",
+          "description": "Nom de l'équipement ou du lot contrôlé."
+        },
+        "controlType": {
+          "type": "string",
+          "enum": ["FROID_POSITIF", "CONGELATION", "MAINTIEN_CHAUD", "RECEPTION", "NETTOYAGE"],
+          "description": "Catégorie de contrôle HACCP."
+        },
+        "temperatureC": {
+          "type": "number",
+          "description": "Température mesurée en degrés Celsius."
+        },
+        "compliant": {
+          "type": "boolean",
+          "description": "Indique si le relevé est conforme aux seuils HACCP."
+        },
+        "correctiveAction": {
+          "type": "string",
+          "description": "Action corrective appliquée en cas de non-conformité (optionnel)."
+        },
+        "operatorName": {
+          "type": "string",
+          "description": "Nom ou poste de l'opérateur ayant effectué le relevé."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de mise à jour (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "equipmentName",
+        "controlType",
+        "temperatureC",
+        "compliant",
+        "operatorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrepTask": {
+      "title": "PrepTask",
+      "description": "Tâche de mise en place quotidienne assignée à un poste.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID de l'utilisateur propriétaire."
+        },
+        "title": {
+          "type": "string",
+          "description": "Intitulé de la préparation ou tâche."
+        },
+        "station": {
+          "type": "string",
+          "enum": ["CHAUD", "FROID", "PATISSERIE", "NETTOYAGE"],
+          "description": "Poste de préparation."
+        },
+        "quantityLabel": {
+          "type": "string",
+          "description": "Quantité ou volume à préparer (ex. 5 kg, 20 portions)."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["BASSE", "NORMALE", "HAUTE"],
+          "description": "Priorité pour le service."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "État d'achèvement de la tâche."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de mise à jour (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "station",
+        "quantityLabel",
+        "priority",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Article d'économat et suivi des seuils critiques de stock.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID de l'utilisateur propriétaire."
+        },
+        "name": {
+          "type": "string",
+          "description": "Désignation du produit."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["FRAIS", "SEC", "SURGELE", "BOISSONS", "HYGIENE"],
+          "description": "Famille de stockage."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Quantité disponible en stock."
+        },
+        "minThreshold": {
+          "type": "number",
+          "description": "Seuil d'alerte de réapprovisionnement."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unité de mesure (kg, L, unités, bacs)."
+        },
+        "supplier": {
+          "type": "string",
+          "description": "Fournisseur principal (optionnel)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de mise à jour (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "quantity",
+        "minThreshold",
+        "unit",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Bons de commande cuisine par utilisateur."
+    },
+    "/users/{userId}/haccp_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/HaccpLog"
+      },
+      "description": "Relevés HACCP par utilisateur."
+    },
+    "/users/{userId}/prep_tasks/{taskId}": {
+      "schema": {
+        "$ref": "#/entities/PrepTask"
+      },
+      "description": "Tâches de mise en place par utilisateur."
+    },
+    "/users/{userId}/inventory_items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/InventoryItem"
+      },
+      "description": "Articles de stock et économat par utilisateur."
+    }
+  }
+}

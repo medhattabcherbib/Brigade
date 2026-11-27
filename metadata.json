@@ -1,0 +1,6 @@
+{
+  "name": "Brigade",
+  "description": "Application de digitalisation pour cuisine professionnelle : suivi des bons (KDS), relevés HACCP, mise en place et gestion des stocks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
